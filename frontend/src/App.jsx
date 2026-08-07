@@ -1,12 +1,24 @@
 import { useState, useEffect } from 'react';
+import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { Sidebar } from './components/Sidebar';
 import { ChatArea } from './components/ChatArea';
 import { SettingsPanel } from './components/SettingsPanel';
 import { useChat } from './hooks/useChat';
 import { useVoice } from './hooks/useVoice';
 import { api } from './api';
+import { Login } from './pages/Login';
 
-function App() {
+// Protected Route Wrapper
+const ProtectedRoute = ({ children }) => {
+  const token = localStorage.getItem('chatmate_token');
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+};
+
+// Main Chat Workspace component
+function ChatWorkspace() {
   const [conversations, setConversations] = useState([]);
   const [showSettings, setShowSettings] = useState(false);
   
@@ -21,15 +33,13 @@ function App() {
   } = useChat();
 
   const voiceProps = useVoice((transcript) => {
-    // If voice hook sends transcript directly, we could handle it here
-    // But currently we pass it down to ChatArea to handle filling input
+    // Handle voice input transcript if needed
   });
 
   useEffect(() => {
     fetchConversations();
   }, []);
 
-  // Refresh conversations list whenever active conversation changes (e.g. new one created)
   useEffect(() => {
     if (activeConversationId) {
       fetchConversations();
@@ -78,6 +88,22 @@ function App() {
         <SettingsPanel onClose={() => setShowSettings(false)} />
       )}
     </div>
+  );
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route 
+        path="/" 
+        element={
+          <ProtectedRoute>
+            <ChatWorkspace />
+          </ProtectedRoute>
+        } 
+      />
+    </Routes>
   );
 }
 
