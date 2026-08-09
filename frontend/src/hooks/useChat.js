@@ -8,10 +8,30 @@ export function useChat() {
 
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
-  const sendMessage = useCallback(async (text) => {
-    if (!text.trim()) return;
+  const sendMessage = useCallback(async (text, file = null) => {
+    if (!text.trim() && !file) return;
 
-    const userMessage = { id: Date.now().toString(), role: 'user', content: text };
+    let pdf_data = null;
+    if (file) {
+      try {
+        pdf_data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            // result is something like "data:application/pdf;base64,JVBERi0x..."
+            // we strip off the data URL prefix
+            const b64 = reader.result.split(',')[1];
+            resolve(b64);
+          };
+          reader.onerror = error => reject(error);
+          reader.readAsDataURL(file);
+        });
+      } catch (err) {
+        setError("Failed to read the PDF file.");
+        return;
+      }
+    }
+
+    const userMessage = { id: Date.now().toString(), role: 'user', content: text || "Attached PDF document." };
     setMessages(prev => [...prev, userMessage]);
     setIsLoading(true);
     setError(null);
@@ -21,9 +41,10 @@ export function useChat() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: text,
+          message: text || "Attached PDF document.",
           conversation_id: activeConversationId,
-          stream: true
+          stream: true,
+          pdf_data: pdf_data
         })
       });
 
@@ -34,6 +55,22 @@ export function useChat() {
 
       let assistantMessage = { id: (Date.now() + 1).toString(), role: 'assistant', content: '', tools: [] };
       setMessages(prev => [...prev, assistantMessage]);
+
+      const sanitizeContent = (t) => {
+        if (!t) return '';
+        // Remove appended model metadata/signature blobs that sometimes arrive
+        // Example: {"signature":"..."} or JSON extras appended to the text
+        const sigIdx = t.indexOf('{"signature":');
+        if (sigIdx !== -1) {
+          return t.slice(0, sigIdx).trim();
+        }
+        // Also strip occurrences of a trailing JSON object that looks like {"type":"text","text":""...}
+        const trailingJsonIdx = t.lastIndexOf('\n{\"type\":\"text\"');
+        if (trailingJsonIdx !== -1) {
+          return t.slice(0, trailingJsonIdx).trim();
+        }
+        return t;
+      };
 
       while (true) {
         const { done, value } = await reader.read();
@@ -49,7 +86,33 @@ export function useChat() {
             if (data.type === 'meta' && !activeConversationId) {
               setActiveConversationId(data.conversation_id);
             } else if (data.type === 'content') {
-              assistantMessage.content += data.content;
+              // Backend may send `content` as a string or as an array of content parts
+              let newContent = '';
+              if (Array.isArray(data.content)) {
+                // Extract text fields from parts (e.g., {type:'text', text: '...'}), fall back to JSON if needed
+                newContent = data.content.map(part => {
+                  if (typeof part === 'string') return part;
+                  if (part == null) return '';
+                  if (typeof part.text === 'string') return part.text;
+                  if (typeof part.content === 'string') return part.content;
+                  try { return JSON.stringify(part); } catch { return '' }
+                }).join('');
+              } else if (typeof data.content === 'object') {
+                // single object with text
+                if (typeof data.content.text === 'string') {
+                  newContent = data.content.text;
+                } else if (typeof data.content.content === 'string') {
+                  newContent = data.content.content;
+                } else {
+                  newContent = JSON.stringify(data.content);
+                }
+              } else {
+                newContent = String(data.content || '');
+              }
+
+              assistantMessage.content += newContent;
+              // sanitize accumulated content to remove any appended metadata blobs
+              assistantMessage.content = sanitizeContent(assistantMessage.content);
               setMessages(prev => {
                 const newMsgs = [...prev];
                 newMsgs[newMsgs.length - 1] = { ...assistantMessage };

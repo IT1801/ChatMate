@@ -4,6 +4,12 @@ sqlalchemy
 pydantic
 pydantic-settings
 python-dotenv
-openai
+langgraph
+langchain-google-genai
+langchain-core
 websockets
 aiohttp
+pypdf
+chromadb
+langchain-chroma
+langchain-text-splitters

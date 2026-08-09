@@ -1,23 +1,17 @@
-import { MessageSquare, Plus, Settings as SettingsIcon } from 'lucide-react';
+import { MessageSquare, Plus, Settings as SettingsIcon, Trash2 } from 'lucide-react';
 
 export function Sidebar({ 
   conversations, 
   activeId, 
   onSelect, 
   onNew, 
-  onOpenSettings 
+  onOpenSettings,
+  onDelete
 }) {
   return (
     <div className="w-64 bg-secondary flex flex-col h-full border-r border-border">
       <div className="p-4 flex items-center justify-between border-b border-border">
         <h1 className="font-bold text-lg text-primary">ChatMate</h1>
-        <button 
-          onClick={onOpenSettings}
-          className="p-2 hover:bg-muted rounded-full transition-colors"
-          title="Settings"
-        >
-          <SettingsIcon size={20} className="text-muted-foreground hover:text-primary" />
-        </button>
       </div>
       
       <div className="p-4">
@@ -35,18 +29,42 @@ export function Sidebar({
           <p className="text-center text-muted-foreground text-sm mt-4">No conversations yet</p>
         ) : (
           conversations.map(conv => (
-            <button
+            <div 
               key={conv.id}
-              onClick={() => onSelect(conv)}
-              className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-left transition-colors ${
+              className={`group flex items-center gap-2 px-3 py-3 rounded-lg transition-colors ${
                 activeId === conv.id ? 'bg-primary/20 text-primary' : 'hover:bg-muted text-muted-foreground hover:text-foreground'
               }`}
             >
-              <MessageSquare size={18} />
-              <span className="truncate flex-1">{conv.title}</span>
-            </button>
+              <button
+                onClick={() => onSelect(conv)}
+                className="flex-1 flex items-center gap-3 truncate text-left"
+              >
+                <MessageSquare size={18} />
+                <span className="truncate">{conv.title}</span>
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete(conv.id);
+                }}
+                className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-500/20 text-muted-foreground hover:text-red-500 rounded transition-all"
+                title="Delete Chat"
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
           ))
         )}
+      </div>
+
+      <div className="p-4 border-t border-border">
+        <button 
+          onClick={onOpenSettings}
+          className="w-full flex items-center gap-3 px-3 py-3 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <SettingsIcon size={20} />
+          <span className="font-medium">Settings</span>
+        </button>
       </div>
     </div>
   );

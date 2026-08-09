@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Send, Mic, MicOff, Volume2, Loader2, Wrench } from 'lucide-react';
+import { Send, Mic, MicOff, Volume2, Loader2, Wrench, Paperclip, X } from 'lucide-react';
 
 export function ChatArea({ 
   messages, 
@@ -11,6 +11,8 @@ export function ChatArea({
   voiceProps 
 }) {
   const [input, setInput] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
+  const fileInputRef = useRef(null);
   const messagesEndRef = useRef(null);
   const { isSupported, isListening, toggleListening, speak } = voiceProps;
 
@@ -24,9 +26,24 @@ export function ChatArea({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!input.trim() || isLoading) return;
-    onSendMessage(input);
+    if ((!input.trim() && !selectedFile) || isLoading) return;
+    onSendMessage(input, selectedFile);
     setInput('');
+    setSelectedFile(null);
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file && file.type === 'application/pdf') {
+      setSelectedFile(file);
+    } else if (file) {
+      alert("Please select a valid PDF file.");
+    }
+  };
+
+  const removeFile = () => {
+    setSelectedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleVoiceInput = (text) => {
@@ -35,11 +52,11 @@ export function ChatArea({
 
   // We hack the onTranscript into the voice hook manually since we didn't pass it nicely
   useEffect(() => {
-    if (voiceProps.isSupported) {
+    if (isSupported) {
        // A proper implementation would lift this state or pass the callback during hook init
        // For demo, we assume the user will just type or we use the voiceProps
     }
-  }, [voiceProps]);
+  }, [isSupported]);
 
   return (
     <div className="flex-1 flex flex-col h-full bg-background relative">
@@ -112,15 +129,49 @@ export function ChatArea({
 
       {/* Input */}
       <div className="p-4 bg-background border-t border-border">
+        {selectedFile && (
+          <div className="max-w-4xl mx-auto mb-2 flex items-center gap-2">
+            <div className="bg-primary/20 text-primary text-sm px-3 py-1.5 rounded-full flex items-center gap-2">
+              <Paperclip size={14} />
+              <span className="truncate max-w-[200px]">{selectedFile.name}</span>
+              <button 
+                type="button" 
+                onClick={removeFile}
+                className="hover:text-foreground transition-colors ml-1"
+                title="Remove file"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
         <form onSubmit={handleSubmit} className="max-w-4xl mx-auto relative flex items-center">
+          <input
+            type="file"
+            accept="application/pdf"
+            className="hidden"
+            ref={fileInputRef}
+            onChange={handleFileChange}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="absolute left-2 p-3 text-muted-foreground hover:text-primary transition-colors disabled:opacity-50"
+            disabled={isLoading}
+            title="Upload PDF"
+          >
+            <Paperclip size={20} />
+          </button>
+          
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Type your message..."
             disabled={isLoading}
-            className="w-full bg-secondary text-foreground rounded-full pl-6 pr-32 py-4 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-shadow disabled:opacity-50"
+            className="w-full bg-secondary text-foreground rounded-full pl-14 pr-32 py-4 focus:outline-none focus:ring-2 focus:ring-primary/50 transition-shadow disabled:opacity-50"
           />
+          
           <div className="absolute right-2 flex items-center gap-1">
             {isSupported && (
               <button
@@ -136,7 +187,7 @@ export function ChatArea({
             )}
             <button
               type="submit"
-              disabled={!input.trim() || isLoading}
+              disabled={(!input.trim() && !selectedFile) || isLoading}
               className="p-3 bg-primary text-primary-foreground rounded-full hover:opacity-90 disabled:opacity-50 disabled:hover:opacity-50 transition-opacity"
             >
               <Send size={20} />

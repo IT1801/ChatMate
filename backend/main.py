@@ -2,6 +2,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.core.config import settings
 from backend.core.db import engine, Base
+# Ensure models are imported so they register with SQLAlchemy's Base
+from backend.models import database as _models
 
 # Create database tables
 Base.metadata.create_all(bind=engine)

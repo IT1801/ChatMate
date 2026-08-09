@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { Sidebar } from './components/Sidebar';
 import { ChatArea } from './components/ChatArea';
@@ -32,9 +32,11 @@ function ChatWorkspace() {
     activeConversationId
   } = useChat();
 
-  const voiceProps = useVoice((transcript) => {
+  const handleVoiceTranscript = useCallback((transcript) => {
     // Handle voice input transcript if needed
-  });
+  }, []);
+
+  const voiceProps = useVoice(handleVoiceTranscript);
 
   useEffect(() => {
     fetchConversations();
@@ -64,6 +66,18 @@ function ChatWorkspace() {
     }
   };
 
+  const handleDeleteConversation = async (id) => {
+    try {
+      await api.deleteConversation(id);
+      setConversations(prev => prev.filter(c => c.id !== id));
+      if (activeConversationId === id) {
+        newConversation();
+      }
+    } catch (err) {
+      console.error("Failed to delete conversation:", err);
+    }
+  };
+
   return (
     <div className="flex h-screen overflow-hidden bg-background">
       <Sidebar 
@@ -72,6 +86,7 @@ function ChatWorkspace() {
         onSelect={handleSelectConversation}
         onNew={newConversation}
         onOpenSettings={() => setShowSettings(true)}
+        onDelete={handleDeleteConversation}
       />
       
       <main className="flex-1 min-w-0">

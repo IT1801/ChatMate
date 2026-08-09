@@ -2,14 +2,37 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 import json
+import base64
+import io
+from pypdf import PdfReader
 from backend.core.db import get_db
 from backend.models import database, schemas
 from backend.services.agent import agent_service
+from backend.services.rag import rag_service
 
 router = APIRouter()
 
 @router.post("/")
 async def chat_endpoint(request: schemas.ChatRequest, db: Session = Depends(get_db)):
+    # Handle PDF data
+    extracted_text = ""
+    if request.pdf_data:
+        try:
+            pdf_bytes = base64.b64decode(request.pdf_data)
+            pdf_reader = PdfReader(io.BytesIO(pdf_bytes))
+            for page in pdf_reader.pages:
+                text = page.extract_text()
+                if text:
+                    extracted_text += text + "\n"
+            if extracted_text:
+                rag_service.add_document(extracted_text, source="user_upload")
+        except Exception as e:
+            print(f"Error parsing PDF or adding to RAG: {e}")
+            
+    final_message = request.message
+    if extracted_text:
+        final_message = f"[System: User uploaded a document. Use the 'rag' tool to search its contents if needed to answer the user's query.]\n\n[User Message]\n{request.message}"
+
     # Create conversation if not provided
     if not request.conversation_id:
         conv = database.Conversation(title=request.message[:50] + "...")
@@ -24,7 +47,7 @@ async def chat_endpoint(request: schemas.ChatRequest, db: Session = Depends(get_
     user_msg = database.Message(
         conversation_id=conv_id,
         role="user",
-        content=request.message
+        content=final_message
     )
     db.add(user_msg)
     db.commit()
@@ -42,11 +65,26 @@ async def chat_endpoint(request: schemas.ChatRequest, db: Session = Depends(get_
             yield chunk
             # Accumulate content to save to DB (simplified for now, ignores tool calls)
             try:
-                data = json.loads(chunk.strip())
-                if data.get("type") == "content":
-                    full_content += data.get("content", "")
-            except:
-                pass
+                for line in chunk.split('\n'):
+                    line = line.strip()
+                    if not line:
+                        continue
+                    data = json.loads(line)
+                    if data.get("type") == "content":
+                        content_data = data.get("content", "")
+                        if isinstance(content_data, str):
+                            full_content += content_data
+                        elif isinstance(content_data, list):
+                            for part in content_data:
+                                if isinstance(part, str):
+                                    full_content += part
+                                elif isinstance(part, dict):
+                                    full_content += part.get("text", part.get("content", ""))
+                        elif isinstance(content_data, dict):
+                            full_content += content_data.get("text", content_data.get("content", ""))
+            except Exception as e:
+                # Log error but don't break stream
+                print(f"Error accumulating content: {e}")
                 
         # Save assistant message
         if full_content:

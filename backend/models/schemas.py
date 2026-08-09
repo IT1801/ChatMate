@@ -16,8 +16,7 @@ class Message(MessageBase):
     conversation_id: int
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = {"from_attributes": True}
 
 class ConversationBase(BaseModel):
     title: str
@@ -30,8 +29,7 @@ class Conversation(ConversationBase):
     created_at: datetime
     updated_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = {"from_attributes": True}
 
 class ConversationWithMessages(Conversation):
     messages: List[Message] = []
@@ -40,3 +38,4 @@ class ChatRequest(BaseModel):
     conversation_id: Optional[int] = None
     message: str
     stream: bool = True
+    pdf_data: Optional[str] = None

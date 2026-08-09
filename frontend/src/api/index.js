@@ -13,6 +13,14 @@ export const api = {
     return res.json();
   },
 
+  async deleteConversation(id) {
+    const res = await fetch(`${API_URL}/conversations/${id}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) throw new Error('Failed to delete conversation');
+    return res.json();
+  },
+
   async getTools() {
     const res = await fetch(`${API_URL}/tools`);
     if (!res.ok) throw new Error('Failed to fetch tools');

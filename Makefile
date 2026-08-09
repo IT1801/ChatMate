@@ -4,13 +4,13 @@ SHELL := /bin/bash
 
 setup:
 	@echo "Setting up backend..."
-	cd backend && python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && cp -n .env.example .env || true
+	cd backend && if [ -f ../.venv/bin/activate ]; then source ../.venv/bin/activate && pip install -r requirements.txt; else echo "No root .venv found at ../.venv — skipping pip install"; fi && cp -n .env.example .env || true
 	@echo "Setting up frontend..."
 	cd frontend && npm install && cp -n .env.example .env || true
 
 start-backend:
 	@echo "Starting backend on http://localhost:8000"
-	cd backend && source .venv/bin/activate && uvicorn main:app --reload
+	uv run uvicorn backend.main:app --reload
 
 start-frontend:
 	@echo "Starting frontend on http://localhost:5173"
