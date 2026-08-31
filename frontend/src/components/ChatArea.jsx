@@ -61,7 +61,7 @@ export function ChatArea({
   return (
     <div className="flex-1 flex flex-col h-full bg-background relative">
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 md:p-8 space-y-6">
+      <div className="flex-1 overflow-y-auto p-4 md:p-8 pt-20 md:pt-24 space-y-6">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center opacity-50">
             <div className="bg-secondary p-4 rounded-full mb-4">

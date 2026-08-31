@@ -7,7 +7,7 @@ import { useChat } from './hooks/useChat';
 import { useVoice } from './hooks/useVoice';
 import { api } from './api';
 import { Login } from './pages/Login';
-
+import { UserMenu } from './components/UserMenu';
 // Protected Route Wrapper
 const ProtectedRoute = ({ children }) => {
   const token = localStorage.getItem('chatmate_token');
@@ -89,7 +89,10 @@ function ChatWorkspace() {
         onDelete={handleDeleteConversation}
       />
       
-      <main className="flex-1 min-w-0">
+      <main className="flex-1 min-w-0 flex flex-col relative">
+        <header className="absolute top-4 right-4 z-10">
+          <UserMenu />
+        </header>
         <ChatArea 
           messages={messages}
           isLoading={isLoading}
